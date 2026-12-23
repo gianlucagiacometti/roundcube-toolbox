@@ -812,7 +812,7 @@ class rcube_toolbox_storage_sql extends rcube_toolbox_storage
                 ];
 
                 //add autoreply address as alias
-                if ($settings['main']['active'] == 'true') {
+               if ($active === 'true') {
                     $concat = $this->db->concat($this->postfix_sql_goto_field_in_alias, '?', '?', '?', '?', '?', '?');
                     $queries[] = [
                         'sql' => "UPDATE {$this->postfix_sql_alias_table_name} SET `{$this->postfix_sql_goto_field_in_alias}` = {$concat}, `{$this->postfix_sql_modified_field_in_alias}` = {$this->db->now()} WHERE `{$this->postfix_sql_address_field_in_alias}` = ? AND `{$this->postfix_sql_domain_field_in_alias}` = ? AND `{$this->postfix_sql_active_field_in_alias}` = true;",
