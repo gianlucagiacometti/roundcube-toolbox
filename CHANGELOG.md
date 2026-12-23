@@ -1,6 +1,14 @@
 # Roundcube Webmail Toolbox
 
 
+## Version 1.7.12 (2026-12-23, rc-1.7)
+
+### Fixed
+
+- Fixed an inconsistent boolean comparison in the Vacation storage handler that prevented the autoreply destination from being restored in the Postfix alias table when Out of Office was enabled.
+- Reused the normalized activation value to ensure consistency between vacation settings and alias updates.
+
+
 ## Version 1.7.11 (2026-11-20, rc-1.7)
 
 ### Settings interface fixes
