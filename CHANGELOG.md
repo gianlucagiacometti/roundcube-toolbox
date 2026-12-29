@@ -1,6 +1,17 @@
 # Roundcube Webmail Toolbox
 
 
+## Version 1.7.13 (2026-12-29, rc-1.7)
+
+### Fixed
+
+- Fixed incorrect character encoding in Vacation messages composed using the HTML editor, which caused HTML entities to appear in automatic replies.
+- Reused Roundcube's native HTML-to-text converter to preserve UTF-8 characters, paragraph separation and readable links.
+- Fixed plain-text conversion and escaping when reopening the HTML editor.
+- Improved editor synchronization before saving and consistency when switching between HTML and plain-text modes.
+- Preserved compatibility with PostfixAdmin Vacation transports and existing database records.
+
+
 ## Version 1.7.12 (2026-12-23, rc-1.7)
 
 ### Fixed
