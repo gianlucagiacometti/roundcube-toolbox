@@ -4,17 +4,16 @@
  * Vacation/automatic-reply settings module for Roundcube Toolbox.
  *
  * Extracts only the existing Vacation form and submitted settings handling.
- * Shared storage writes, the Toolbox save hook, the HTML editor setup and
- * client-side JavaScript remain in the original plugin code.
+ * Shared storage writes and the Toolbox save hook remain in the original
+ * plugin code. Vacation bodies are stored as UTF-8 plain text regardless
+ * of the selected editor mode.
  */
 class toolbox_tool_vacation extends toolbox_tool_module
 {
     /**
      * Initialise the Vacation module.
-     *
      * No new hooks are required because the Toolbox dispatcher calls this
      * module for the Vacation form and settings submission.
-     *
      * @return void
      */
     public function init(): void
@@ -23,7 +22,6 @@ class toolbox_tool_vacation extends toolbox_tool_module
 
     /**
      * Build the original Vacation editor fields and load current values.
-     *
      * @param object $storage Active Toolbox storage instance for Vacation.
      * @return array The original fieldset data for Toolbox's shared renderer.
      */
@@ -107,20 +105,29 @@ class toolbox_tool_vacation extends toolbox_tool_module
             'content' => $input_vacationsubject->show($selected['subject'] ?? '')
         ];
 
+        $html_editor = (bool) $this->preferences->get('toolbox_vacation_html_editor', false);
         $field_id = 'rcmfd_vacationhtmleditor';
         $input_vacationhtmleditor = new html_checkbox(['name' => '_vacationhtmleditor', 'id' => $field_id, 'value' => '1']);
 
         $tooldata['rows']['vactionhtmleditor'] = [
             'title' => html::label($field_id, rcmail::Q($this->plugin->gettext('vacation-htmleditor'))),
-            'content' => $input_vacationhtmleditor->show($this->preferences->get('toolbox_vacation_html_editor', false))
+            'content' => $input_vacationhtmleditor->show($html_editor)
         ];
 
         $field_id = 'rcmfd_vacationbody';
-        $input_vacationbody = new html_textarea(['name' => '_vacationbody', 'id' => $field_id, 'spellcheck' => 1, 'rows' => 12, 'cols' => 70, 'class' => $this->preferences->get('toolbox_vacation_html_editor', false) ? 'mce_editor' : '']);
+        $input_vacationbody = new html_textarea(['name' => '_vacationbody', 'id' => $field_id, 'spellcheck' => 1, 'rows' => 12, 'cols' => 70, 'class' => $html_editor ? 'mce_editor' : '']);
+
+        // The database always contains plain text. Escape it before handing
+        // it to the HTML editor, including literal entities and placeholders.
+        // html_textarea::show() separately escapes the enclosing textarea.
+        $body = (string) ($selected['body'] ?? '');
+        if ($html_editor) {
+            $body = nl2br(htmlspecialchars($body, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'), false);
+        }
 
         $tooldata['rows']['vacationbody'] = [
             'title' => html::label($field_id, rcmail::Q($this->plugin->gettext('vacation-body'))),
-            'content' => $input_vacationbody->show($selected['body'] ?? '')
+            'content' => $input_vacationbody->show($body)
         ];
 
         toolbox_logger::step('vacation', 'settings_render_complete');
@@ -133,7 +140,6 @@ class toolbox_tool_vacation extends toolbox_tool_module
      * Saves user preferences before returning storage data, matching the
      * previous central save dispatcher. On a preference-save failure, display
      * the existing Roundcube error and return null so storage is not written.
-     *
      * @return ?array Vacation settings or null when preferences fail to save.
      */
     public function prepare_settings(): ?array
@@ -141,10 +147,28 @@ class toolbox_tool_vacation extends toolbox_tool_module
         toolbox_logger::step('vacation', 'settings_save_start');
         $new_settings = [];
 
+        // Read the complete editor value before Roundcube can strip HTML tags.
+        // The checkbox identifies its format; the database accepts plain text.
+        $html_editor = rcube_utils::get_input_value('_vacationhtmleditor', rcube_utils::INPUT_POST) === '1';
+        $body = rcube_utils::get_input_value('_vacationbody', rcube_utils::INPUT_POST, true);
+        if ($body !== null && !is_string($body)) {
+            toolbox_logger::error('vacation', 'settings_save_payload_prepare', 'invalid_body');
+            $this->rcube->display_server_error('errorsaving');
+            return null;
+        }
+
+        $body = $body ?? '';
+        if ($html_editor && $body !== '') {
+            // Convert markup and entities once, retaining readable line breaks
+            // and inline link destinations without automatic word wrapping.
+            $converter = new rcube_html2text($body, false, rcube_html2text::LINKS_INLINE, 0, 'UTF-8');
+            $body = $converter->get_text();
+        }
+
         // save user's preferences
         toolbox_logger::step('vacation', 'settings_save_preferences');
         if (!$this->preferences->save([
-            'toolbox_vacation_html_editor' => rcube_utils::get_input_value('_vacationhtmleditor', rcube_utils::INPUT_POST),
+            'toolbox_vacation_html_editor' => $html_editor ? '1' : null,
         ])) {
             toolbox_logger::error('vacation', 'settings_save_preferences', 'persistence_failed');
             $this->rcube->display_server_error('errorsaving');
@@ -168,7 +192,7 @@ class toolbox_tool_vacation extends toolbox_tool_module
                 ? (int) $submitted_interval
                 : $default_interval;
         $new_settings['main']['subject'] = rcube_utils::get_input_value('_vacationsubject', rcube_utils::INPUT_POST) ?: $this->rcube->config->get('toolbox_vacation_subject');
-        $new_settings['main']['body'] = rcube_utils::get_input_value('_vacationbody', rcube_utils::INPUT_POST) ?: $this->rcube->config->get('toolbox_vacation_body');
+        $new_settings['main']['body'] = $body !== '' ? $body : $this->rcube->config->get('toolbox_vacation_body');
 
         toolbox_logger::step('vacation', 'settings_save_prepared');
         return $new_settings;
@@ -178,7 +202,6 @@ class toolbox_tool_vacation extends toolbox_tool_module
      *
      * The datepicker is initialized by toolbox.vacation.js only when enabled,
      * on the Vacation edit screen. No global calendar script is required.
-     *
      * @return void
      */
     public function include_edit_assets(): void
@@ -194,7 +217,6 @@ class toolbox_tool_vacation extends toolbox_tool_module
 
     /**
      * Prepare vacation data and persist the existing HTML-editor preference.
-     *
      * @param object $storage Shared storage backend.
      * @return ?array Vacation payload or null on a preference-save failure.
      */
