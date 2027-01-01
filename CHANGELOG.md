@@ -1,6 +1,15 @@
 # Roundcube Webmail Toolbox
 
 
+## Version 1.7.14 (2027-01-01, rc-1.7)
+
+### Fixed
+
+- Fixed a compatibility issue with recent Roundcube development versions that caused customised blank page images to appear tiled instead of centred.
+- Corrected the regular expression used to replace the watermark image URL, preserving background positioning, repetition and the new CSS custom properties.
+- Maintained compatibility with previous Roundcube watermark templates and Elastic light and dark modes.
+
+
 ## Version 1.7.13 (2026-12-29, rc-1.7)
 
 ### Fixed
