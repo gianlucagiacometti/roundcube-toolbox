@@ -147,7 +147,7 @@ class toolbox_tool_customise extends toolbox_tool_module
                                 // filename must contain a dot for .htaccess limitations
                                 // a file is needed since the 'blankpage' env variable needs a real file (loaded in apps.js)
                                 $tmp = RCUBE_INSTALL_PATH . \DIRECTORY_SEPARATOR . 'plugins' . \DIRECTORY_SEPARATOR . $plugin_id . \DIRECTORY_SEPARATOR . 'tmp' . \DIRECTORY_SEPARATOR . 'blankpage.' . $parts[1] . '.html';
-                                file_put_contents($tmp, preg_replace('!url\(.*?\)!U', "url(" . $config['blankpage_image'] . ")", $blankpage));
+                                file_put_contents($tmp, preg_replace('!url\(.*?\)!', "url(" . $config['blankpage_image'] . ")", $blankpage));
                                 toolbox_logger::step('customise', 'blankpage_watermark_written');
                                 $this->rcube->output->set_env('blankpage', 'static.php' . \DIRECTORY_SEPARATOR . 'plugins' . \DIRECTORY_SEPARATOR . $plugin_id . \DIRECTORY_SEPARATOR . 'tmp' . \DIRECTORY_SEPARATOR . basename($tmp));
                             }
